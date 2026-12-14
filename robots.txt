@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://tynin-studio.web.app/sitemap.xml
+Sitemap: https://tyninstudio.com/sitemap.xml
