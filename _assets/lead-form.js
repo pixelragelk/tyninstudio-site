@@ -68,6 +68,46 @@
 
   var firedIds = new Set();
 
+  // Email copy of each accepted lead, sent straight from the visitor's browser via Web3Forms
+  // (the free Web3Forms plan rejects server-side calls). The access key is a public form ID.
+  // Fire-and-forget: any Web3Forms problem must never affect the form confirmation.
+  var WEB3FORMS_ACCESS_KEY = "9b31ebcd-1ccc-47d8-a6e0-d4928e2182f7";
+  var emailedLeads = new Set();
+
+  function sendEmailCopy(leadId, payload){
+    try{
+      if(!WEB3FORMS_ACCESS_KEY || emailedLeads.has(leadId)) return;
+      emailedLeads.add(leadId);
+      var isEnLead = payload.lang === "en";
+      var utm = Object.keys(payload.source || {}).map(function(k){ return k + "=" + payload.source[k]; }).join(", ");
+      var mail = {
+        access_key: WEB3FORMS_ACCESS_KEY,
+        subject: (isEnLead ? "New request " : "Новая заявка ") + leadId + " (" + String(payload.lang || "ru").toUpperCase() + ")",
+        from_name: "TYNIN Studio",
+        botcheck: false
+      };
+      mail[isEnLead ? "Request ID" : "Номер заявки"] = leadId;
+      mail[isEnLead ? "Contact" : "Контакт"] = payload.contact;
+      mail[isEnLead ? "Task" : "Задача"] = payload.task;
+      mail[isEnLead ? "File link" : "Ссылка на файлы"] = payload.file_url || "—";
+      mail[isEnLead ? "Page" : "Страница"] = payload.page_url || "—";
+      mail[isEnLead ? "Language" : "Язык"] = String(payload.lang || "ru").toUpperCase();
+      mail["UTM"] = utm || "—";
+      mail[isEnLead ? "Time" : "Время"] = new Date().toISOString();
+      var em = String(payload.contact || "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+      if(em){
+        mail.replyto = em[0];
+        mail.email = em[0];
+      }
+      fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(mail),
+        keepalive: true
+      }).catch(function(){});
+    }catch(e){}
+  }
+
   document.querySelectorAll("form[data-lead-form]").forEach(function(form){
     var isEn = document.documentElement.lang === "en";
     var statusEl = form.querySelector("[data-lead-status]");
@@ -175,6 +215,9 @@
               lead_id: leadId,
               page_language: isEn ? "en" : "ru"
             });
+          }
+          if(!r.data.duplicate){
+            sendEmailCopy(leadId, payload);
           }
           form.reset();
           requestId = makeId();

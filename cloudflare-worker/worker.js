@@ -4,7 +4,8 @@
  * - Honeypot + optional Turnstile + per-IP rate limit
  * - Idempotency by request_id (same payload -> same ID; changed payload -> 409)
  * - Persists leads in KV (LEADS_KV) with generated ID TY-YYMMDD-XXXX
- * - Sends notification to Telegram Bot API and email via Web3Forms, with retry via ctx.waitUntil()
+ * - Sends notification to Telegram Bot API with retry via ctx.waitUntil()
+ * - Email copies of leads are sent by the site form script directly from the visitor's browser (Web3Forms)
  */
 
 const ALLOWED_ORIGINS = [
@@ -95,74 +96,6 @@ async function recordNotifyStatus(env, record, channel, status) {
   try {
     await env.LEADS_KV.put(`notify:${record.id}:${channel}`, JSON.stringify({ ...status, at: new Date().toISOString() }), { expirationTtl: 86400 * 30 });
   } catch (_) {}
-}
-
-function findEmail(text) {
-  const m = String(text || "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-  return m ? m[0] : "";
-}
-
-async function notifyEmail(env, record) {
-  if (!env.WEB3FORMS_KEY) {
-    console.log(`email notify ${record.id}: skipped, WEB3FORMS_KEY is not set`);
-    await recordNotifyStatus(env, record, "email", { ok: false, reason: "missing_key" });
-    return;
-  }
-  const utm = Object.entries(record.source || {})
-    .map(([k, v]) => `${k}=${v}`)
-    .join(", ");
-  const replyTo = findEmail(record.contact);
-  const payload = {
-    access_key: env.WEB3FORMS_KEY,
-    subject: `Новая заявка ${record.id} (${record.lang.toUpperCase()})`,
-    from_name: "TYNIN Studio",
-    "Номер заявки (ref)": record.id,
-    "Имя": record.name || "—",
-    "Контакт": record.contact,
-    "Услуга / объём": record.service || "—",
-    "Сообщение": record.task,
-    "Ссылка на файлы": record.file_url || "—",
-    "Страница": record.page_url || "—",
-    "Язык": String(record.lang || "").toUpperCase(),
-    "UTM": utm || "—",
-    "Время": record.created_at,
-  };
-  if (replyTo) payload.replyto = replyTo;
-
-  let last = { ok: false, status: 0, message: "" };
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const res = await fetch("https://api.web3forms.com/submit", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
-      let data = null;
-      try { data = await res.json(); } catch (_) {}
-      const apiOk = data ? data.success !== false : res.ok;
-      const msg = data && (data.message || (data.body && data.body.message));
-      last = {
-        ok: Boolean(res.ok && apiOk),
-        status: res.status,
-        message: msg ? String(msg).split(env.WEB3FORMS_KEY).join("[key]").slice(0, 200) : "",
-      };
-      if (last.ok) {
-        console.log(`email notify ${record.id}: ok (${res.status})`);
-        await recordNotifyStatus(env, record, "email", last);
-        return;
-      }
-      // 4xx (except 429) will not succeed on retry
-      if (res.status >= 400 && res.status < 500 && res.status !== 429) break;
-    } catch (_) {
-      last = { ok: false, status: 0, message: "network_error" };
-    }
-    await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
-  }
-  console.log(`email notify ${record.id}: failed (${last.status}) ${last.message}`);
-  await recordNotifyStatus(env, record, "email", last);
 }
 
 export default {
@@ -259,7 +192,6 @@ export default {
     await env.LEADS_KV.put(hourKey, String(currentCount + 1), { expirationTtl: 3600 });
 
     ctx.waitUntil(notifyTelegram(env, record));
-    ctx.waitUntil(notifyEmail(env, record));
 
     return json({ ok: true, id: leadId }, 201, origin);
   },
