@@ -1662,4 +1662,24 @@
       <image:loc>https://tyninstudio.com/_assets/interior-21.AJF-kxy9_Z1s5K3Q.webp</image:loc>
     </image:image>
   </url>
+  <url>
+    <loc>https://tyninstudio.com/design/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://tyninstudio.com/design/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://tyninstudio.com/en/design/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://tyninstudio.com/en/design/"/>
+    <image:image>
+      <image:loc>https://tyninstudio.com/_assets/interior-22.Ca9Atcrh_Z2rN9BY.webp</image:loc>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://tyninstudio.com/en/design/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://tyninstudio.com/design/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://tyninstudio.com/en/design/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://tyninstudio.com/en/design/"/>
+    <image:image>
+      <image:loc>https://tyninstudio.com/_assets/interior-22.Ca9Atcrh_Z2rN9BY.webp</image:loc>
+    </image:image>
+  </url>
 </urlset>
