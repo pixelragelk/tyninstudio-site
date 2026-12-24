@@ -1636,4 +1636,30 @@
       <image:loc>https://tyninstudio.com/_assets/06.BCzvtSpt_JPSPR.webp</image:loc>
     </image:image>
   </url>
+  <url>
+    <loc>https://tyninstudio.com/for-studios/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://tyninstudio.com/for-studios/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://tyninstudio.com/en/for-studios/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://tyninstudio.com/en/for-studios/"/>
+    <image:image>
+      <image:loc>https://tyninstudio.com/_assets/interior-19.DYoDinbs_11p8Sq.webp</image:loc>
+    </image:image>
+    <image:image>
+      <image:loc>https://tyninstudio.com/_assets/interior-21.AJF-kxy9_Z1s5K3Q.webp</image:loc>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://tyninstudio.com/en/for-studios/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://tyninstudio.com/for-studios/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://tyninstudio.com/en/for-studios/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://tyninstudio.com/en/for-studios/"/>
+    <image:image>
+      <image:loc>https://tyninstudio.com/_assets/interior-19.DYoDinbs_11p8Sq.webp</image:loc>
+    </image:image>
+    <image:image>
+      <image:loc>https://tyninstudio.com/_assets/interior-21.AJF-kxy9_Z1s5K3Q.webp</image:loc>
+    </image:image>
+  </url>
 </urlset>

@@ -1,0 +1,13 @@
+name = "tynin-lead-intake"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+RETENTION_DAYS = "180"
+
+# После создания KV-пространства командой:
+#   npx wrangler kv namespace create LEADS_KV
+# подставьте полученный id ниже:
+[[kv_namespaces]]
+binding = "LEADS_KV"
+id = "9c86a1b4a1e045589d5a0ca168db9a5c"
