@@ -4,7 +4,7 @@
  * - Honeypot + optional Turnstile + per-IP rate limit
  * - Idempotency by request_id (same payload -> same ID; changed payload -> 409)
  * - Persists leads in KV (LEADS_KV) with generated ID TY-YYMMDD-XXXX
- * - Sends notification to Telegram Bot API with retry via ctx.waitUntil()
+ * - Sends notification to Telegram Bot API and email via Web3Forms, with retry via ctx.waitUntil()
  */
 
 const ALLOWED_ORIGINS = [
@@ -51,7 +51,10 @@ function generateLeadId() {
 }
 
 async function notifyTelegram(env, record) {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
+    await recordNotifyStatus(env, record, "telegram", { ok: false, reason: "missing_config" });
+    return;
+  }
   const utmLines = Object.entries(record.source || {})
     .map(([k, v]) => `${k}=${v}`)
     .join(", ");
@@ -65,6 +68,7 @@ async function notifyTelegram(env, record) {
   ].filter(Boolean).join("\n");
 
   const url = `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`;
+  let tgStatus = 0;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const res = await fetch(url, {
@@ -76,10 +80,89 @@ async function notifyTelegram(env, record) {
           disable_web_page_preview: true,
         }),
       });
-      if (res.ok) return;
+      if (res.ok) {
+        await recordNotifyStatus(env, record, "telegram", { ok: true, status: res.status });
+        return;
+      }
+      tgStatus = res.status;
     } catch (_) {}
     await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
   }
+  await recordNotifyStatus(env, record, "telegram", { ok: false, status: tgStatus });
+}
+
+async function recordNotifyStatus(env, record, channel, status) {
+  try {
+    await env.LEADS_KV.put(`notify:${record.id}:${channel}`, JSON.stringify({ ...status, at: new Date().toISOString() }), { expirationTtl: 86400 * 30 });
+  } catch (_) {}
+}
+
+function findEmail(text) {
+  const m = String(text || "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  return m ? m[0] : "";
+}
+
+async function notifyEmail(env, record) {
+  if (!env.WEB3FORMS_KEY) {
+    console.log(`email notify ${record.id}: skipped, WEB3FORMS_KEY is not set`);
+    await recordNotifyStatus(env, record, "email", { ok: false, reason: "missing_key" });
+    return;
+  }
+  const utm = Object.entries(record.source || {})
+    .map(([k, v]) => `${k}=${v}`)
+    .join(", ");
+  const replyTo = findEmail(record.contact);
+  const payload = {
+    access_key: env.WEB3FORMS_KEY,
+    subject: `Новая заявка ${record.id} (${record.lang.toUpperCase()})`,
+    from_name: "TYNIN Studio",
+    "Номер заявки (ref)": record.id,
+    "Имя": record.name || "—",
+    "Контакт": record.contact,
+    "Услуга / объём": record.service || "—",
+    "Сообщение": record.task,
+    "Ссылка на файлы": record.file_url || "—",
+    "Страница": record.page_url || "—",
+    "Язык": String(record.lang || "").toUpperCase(),
+    "UTM": utm || "—",
+    "Время": record.created_at,
+  };
+  if (replyTo) payload.replyto = replyTo;
+
+  let last = { ok: false, status: 0, message: "" };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+      let data = null;
+      try { data = await res.json(); } catch (_) {}
+      const apiOk = data ? data.success !== false : res.ok;
+      const msg = data && (data.message || (data.body && data.body.message));
+      last = {
+        ok: Boolean(res.ok && apiOk),
+        status: res.status,
+        message: msg ? String(msg).split(env.WEB3FORMS_KEY).join("[key]").slice(0, 200) : "",
+      };
+      if (last.ok) {
+        console.log(`email notify ${record.id}: ok (${res.status})`);
+        await recordNotifyStatus(env, record, "email", last);
+        return;
+      }
+      // 4xx (except 429) will not succeed on retry
+      if (res.status >= 400 && res.status < 500 && res.status !== 429) break;
+    } catch (_) {
+      last = { ok: false, status: 0, message: "network_error" };
+    }
+    await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+  }
+  console.log(`email notify ${record.id}: failed (${last.status}) ${last.message}`);
+  await recordNotifyStatus(env, record, "email", last);
 }
 
 export default {
@@ -155,6 +238,8 @@ export default {
       id: leadId,
       created_at: new Date().toISOString(),
       lang,
+      name: typeof body.name === "string" ? body.name.trim().slice(0, 200) : "",
+      service: typeof body.service === "string" ? body.service.trim().slice(0, 300) : "",
       contact,
       task,
       file_url: fileUrl,
@@ -174,6 +259,7 @@ export default {
     await env.LEADS_KV.put(hourKey, String(currentCount + 1), { expirationTtl: 3600 });
 
     ctx.waitUntil(notifyTelegram(env, record));
+    ctx.waitUntil(notifyEmail(env, record));
 
     return json({ ok: true, id: leadId }, 201, origin);
   },
