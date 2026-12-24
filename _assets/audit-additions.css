@@ -77,3 +77,14 @@
 /* Roman story block */
 .pd-story-p{color:var(--on-dark);font-size:16px;line-height:1.6;max-width:62ch;margin:0 0 14px}
 .pd-roles{color:#ece7df99;font-size:13px;line-height:1.5;margin:0}
+
+/* Case summary plaque: brief / role / source files / result */
+.case-facts{display:grid;grid-template-columns:1fr;gap:0;margin:clamp(36px,5vw,64px) 0 0;padding:0;border-top:1px solid var(--line-d);max-width:1100px}
+.case-facts>div{display:grid;grid-template-columns:1fr;gap:6px;padding:14px 0;border-bottom:1px solid var(--line-d);min-width:0}
+.case-facts dt{color:var(--muted);margin:0}
+.case-facts dd{margin:0;color:var(--on-dark);font-size:15px;line-height:1.5;overflow-wrap:break-word}
+@media (min-width:700px){
+.case-facts>div{grid-template-columns:160px minmax(0,1fr);gap:24px;align-items:baseline;padding:16px 0}
+.case-facts dt{padding-top:3px}
+.case-facts dd{font-size:16px}
+}
