@@ -1,0 +1,27 @@
+/* TYNIN – project paths */
+.hx .hero-intro.ty-intro{max-width:560px}
+.ty-actions{display:flex;flex-wrap:wrap;gap:9px}
+.ty-actions .hero-cta{padding:0 17px;font-size:14px;min-height:45px}
+.ty-actions .hero-cta+ .hero-cta{background:#17161380;color:white;border:1px solid #fff9}
+.ty-actions .hero-cta:focus-visible,.ty-actions .hero-cta:hover{background:#fff;color:#161510}
+.hx .hero-h.hero-long.ty-title{font-size:min(9vw,8svh);line-height:1.04}
+.ty-work{padding-block:clamp(42px,6vw,92px);scroll-margin-top:75px}
+.ty-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,34px);margin:28px 0}
+.ty-grid a{display:block;color:inherit;text-decoration:none}
+.ty-grid img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;margin-bottom:14px}
+.ty-grid a:hover span,.ty-grid a:focus-visible span{text-decoration:underline;text-underline-offset:5px}
+.ty-grid span{font-size:clamp(17px,1.65vw,26px);line-height:1.25}
+.ty-grid small{display:block;font:400 14px/1.5 var(--sans,sans-serif);opacity:.8;margin-top:6px}
+.ty-link{display:inline-block;border-bottom:1px solid currentColor;padding-block:10px;line-height:1.45}
+.ty-team{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:32px}
+.ty-team h3{font-size:clamp(24px,2.4vw,36px);line-height:1.15;font-weight:400;margin-bottom:12px}
+.ty-team p{max-width:48ch;line-height:1.55}
+.ty-fields{display:grid;gap:18px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ty-fields label:first-child{grid-column:1/-1}
+.ty-fields label{min-width:0}
+.ty-fields select{width:100%;font:inherit;color:inherit;background:transparent;padding:12px 0;border:0;border-bottom:1px solid currentColor;border-radius:0}
+.ty-fields option{background:#fff;color:#151515}
+.ct-links .ty-mail{display:block;overflow-wrap:anywhere}
+@media(min-width:900px){.hx .hero-h.hero-long.ty-title{font-size:min(6.6vw,10svh)}.hx .hero-intro.ty-intro{grid-column:1/9}}
+@media(max-width:720px){.ty-grid,.ty-team{grid-template-columns:1fr;gap:26px}.ty-grid img{aspect-ratio:5/4}.ty-actions .hero-cta{min-height:44px;font-size:13px;padding:0 14px}.hx .ty-intro p{font-size:14px;margin-bottom:12px}.hx .hero-head:has(.ty-intro){gap:12px}}
+@media(max-height:540px){.hx .hero-head:has(.ty-intro){padding-top:62px;padding-bottom:12px;gap:8px}.hx .hero-h.hero-long.ty-title{font-size:min(7vw,7.4svh)}.hx .ty-intro p{font-size:13px;margin:0 0 6px}.hx .hero-scroll,.hx .hero-kicker{display:none}.ty-actions .hero-cta{min-height:38px}}
