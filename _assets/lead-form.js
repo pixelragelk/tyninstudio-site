@@ -100,13 +100,15 @@
 
   // Email copy of each accepted lead, sent straight from the visitor's browser via Web3Forms
   // (the free Web3Forms plan rejects server-side calls). The access key is a public form ID.
-  // Fire-and-forget: any Web3Forms problem must never affect the form confirmation.
+  // Keep the intake confirmation independent of the delivery of the secondary email.
   var WEB3FORMS_ACCESS_KEY = "9b31ebcd-1ccc-47d8-a6e0-d4928e2182f7";
   var emailedLeads = new Set();
 
-  function sendEmailCopy(leadId, payload){
+  async function sendEmailCopy(leadId, payload){
+    var cutoff;
     try{
-      if(!WEB3FORMS_ACCESS_KEY || emailedLeads.has(leadId)) return;
+      if(!WEB3FORMS_ACCESS_KEY) return false;
+      if(emailedLeads.has(leadId)) return true;
       emailedLeads.add(leadId);
       var isEnLead = payload.lang === "en";
       var utm = Object.keys(payload.source || {}).map(function(k){ return k + "=" + payload.source[k]; }).join(", ");
@@ -129,13 +131,20 @@
         mail.replyto = em[0];
         mail.email = em[0];
       }
-      fetch("https://api.web3forms.com/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      var gate = new AbortController();
+      cutoff = setTimeout(function(){gate.abort();},12000);
+      var response = await fetch("https://api.web3forms.com/submit", {
+        method:"POST",
+        headers:{"Content-Type":"application/json","Accept":"application/json"},
         body: JSON.stringify(mail),
-        keepalive: true
-      }).catch(function(){});
-    }catch(e){}
+        keepalive:true,
+        signal:gate.signal
+      });
+      if(!response.ok) return false;
+      var result=await response.json();
+      return !!result && result.success===true;
+    }catch(e){return false;}
+    finally{clearTimeout(cutoff);}
   }
 
   document.querySelectorAll("form[data-lead-form]").forEach(function(form){
@@ -144,6 +153,7 @@
     var button = form.querySelector('button[type="submit"]');
     var select = form.querySelector("select[data-brief]");
     var requestId = makeId(), previous = "", sending = false, started = false;
+    var lastReceipt = "", backupText = "";
     var contact = form.elements.namedItem("contact");
     var task = form.elements.namedItem("task");
     var link = form.elements.namedItem("file_url");
@@ -200,12 +210,14 @@
       copy.textContent=say("Скопировать заявку","Copy my request");
       copy.addEventListener("click",function(){
         var values=details();
-        var body=[values.task,values.file_url,values.contact,values.page_url].filter(Boolean).join("\n\n");
+        var body=backupText || [values.task,values.file_url,values.contact,values.page_url].filter(Boolean).join("\n\n");
         copyText(body,copy,english);
       });
       fallback.prepend(copy);
     }
     form.addEventListener("input",function(e){
+      lastReceipt="";
+      backupText="";
       if(!started){
         started=true;
         track("brief_started",{page_path:location.pathname});
@@ -225,6 +237,8 @@
     form.addEventListener("submit",async function(event){
       event.preventDefault();
       if(sending)return;
+      lastReceipt="";
+      backupText="";
       clearError();
       var payload=details();
       if(!payload.contact) return invalid(contact,say("Укажите почту, Telegram или телефон.","Enter an email, Telegram username or phone number."));
@@ -263,7 +277,16 @@
         if(res.ok && data && data.ok===true && typeof data.id==="string" && data.id.trim()){
           var leadId=data.id.trim();
           message("ok",say("Заявка "+leadId+" получена. Ответим по указанному контакту.","Request "+leadId+" received. We’ll reply using the contact details you provided."),false);
-          sendEmailCopy(leadId,payload);
+          lastReceipt=leadId;
+          sendEmailCopy(leadId,payload).then(function(confirmed){
+            if(!confirmed)track("lead_copy_failed",{page_path:location.pathname});
+            if(confirmed || lastReceipt!==leadId || !fallback)return;
+            // The request is already in the studio's inbox. Retain a copy only in
+            // memory until the next edit, never in URLs, storage or analytics.
+            backupText=[leadId,payload.task,payload.file_url,payload.contact,payload.page_url].filter(Boolean).join("\n\n");
+            status.textContent=say("Заявка "+leadId+" сохранена. Отправку копии на почту студии подтвердить не удалось. При желании скопируйте заявку и пришлите её напрямую.","Request "+leadId+" is saved. We couldn’t confirm the email copy to our studio. You can copy your request and contact us directly.");
+            fallback.hidden=false;
+          });
           if(!firedIds.has(requestId)){
             firedIds.add(requestId);
             track("generate_lead",{lead_id:leadId,page_language:payload.lang});
