@@ -88,3 +88,74 @@
 .case-facts dt{padding-top:3px}
 .case-facts dd{font-size:16px}
 }
+
+
+/* Direct access to the project form and scope-specific starting prices */
+.inq-ask,.inq-hero{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap}
+.inq-hero{margin-top:16px}
+.pd-hero .pd-cap .pd-h{font-size:clamp(38px,min(7.6vw,11.5svh),124px);line-height:1;text-wrap:balance;max-width:20ch}
+.br-hd .br-hd-t .br-h1{font-size:clamp(35px,min(10.6vw,8.2svh),80px);line-height:1.04}
+.pd-cap:has(.inq-hero) .pd-scroll,.ph-in:has(.inq-ask) .pd-scroll{display:none}
+.inq-link{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:14px;min-height:48px;padding:12px 23px;border:1px solid transparent;border-radius:999px;background:var(--ink,#211f1a);color:var(--paper,#f4f0ea);font:500 15px/1.3 var(--sans);text-align:center;transition:opacity .2s ease}
+.inq-link span{font-size:17px}
+.inq-link:hover{opacity:.86}
+.inq-link:focus-visible,.inq-mail:focus-visible,.f [data-inquiry-copy]:focus-visible{outline:2px solid currentColor;outline-offset:5px}
+.inq-hero .inq-link,.inq-room .inq-link,.ph-in .inq-link,.contact .inq-link{background:#f4f0ea;color:#211f1a}
+.inq-hero .inq-link{min-height:44px;padding:10px 20px;font-size:14px}
+.inq-room,.px-group .inq-ask,.st-sec>.inq-ask{margin-top:24px}
+.st-sec>.inq-ask+.br-cta{margin-top:24px}
+.inq-hint,.inq-rate{font:450 15px/1.5 var(--sans);letter-spacing:0;text-wrap:pretty}
+.inq-rate{margin-top:16px;max-width:48ch;color:var(--ink,#211f1a)}
+.inq-pricing{margin:clamp(24px,4vw,48px) 0 0;padding-top:28px;border-top:1px solid var(--line);max-width:880px}
+.inq-pricing h3,.inq-title{font:350 clamp(26px,3vw,38px)/1.08 var(--serif);letter-spacing:-.02em}
+.inq-pricing dl{margin:20px 0}
+.inq-pricing dl>div{display:grid;grid-template-columns:1fr max-content;gap:8px 18px;font:400 clamp(15px,1.3vw,18px)/1.5 var(--sans);padding:16px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.inq-pricing dd{font-weight:550;margin:0}
+.inq-pricing p{max-width:62ch;line-height:1.55;color:var(--ink-2)}
+.inq-pricing .st-btn{margin-top:24px}
+#brief{scroll-margin-block-start:84px;min-width:0}
+.f .inq-title{color:var(--on-dark);margin:0 0 12px}
+.f .u,.ct-links .u,.f .f-note,.f .f-consent{color:#ece7dfcc}
+.f input::placeholder,.f textarea::placeholder{color:#ece7dfaa;opacity:1}
+.f input,.f textarea,.f select,.f label{min-width:0}
+.f input[aria-invalid=true],.f textarea[aria-invalid=true]{border-bottom-color:#ffd0c9}
+.f .f-status:empty{display:none}
+.f .f-status{scroll-margin-top:94px;overflow-wrap:anywhere}
+.f .f-status:focus{outline:none}
+.f .f-fallback{margin:0 0 4px;line-height:1.5}
+.f .inq-mail,.ct-links .ct-copy-meta a.ct-mail,.f-fallback .inq-mail{display:inline;padding:0;border:0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:#ece7df77;overflow-wrap:anywhere}
+.ct-links .ct-copy-meta a.ct-mail{display:inline-block;text-decoration:none}
+.f .inq-mail:hover,.ct-links .ct-copy-meta a.ct-mail:hover{text-decoration:underline}
+.f .f-fallback .copy-btn{min-height:44px}
+.page-contact .contact .wrap>.inq-ask{display:inline-flex;vertical-align:middle;margin:0 14px 14px 0}
+.page-contact .contact .wrap>.inq-ask+.btn{vertical-align:middle;margin:0 0 14px;display:inline-flex;align-items:center;justify-content:center;min-height:48px}
+.page-contact .contact .wrap>.inq-ask+.btn[href^="mailto:"]{background:transparent;color:var(--on-dark);border:1px solid currentColor}
+.page-contact .contact .wrap>.inq-ask+.btn[href^="mailto:"]:hover{background:var(--on-dark);color:var(--dark)}
+.contact .ct{margin-top:clamp(18px,3vw,38px)}
+.page-contact .contact .ct-h{font-size:clamp(48px,min(13.5vw,14svh),118px);letter-spacing:-.03em;line-height:1.04;margin-bottom:32px;text-wrap:balance}
+.page-contact .contact .ct-h em{display:block}
+.page-contact .contact{padding-top:clamp(104px,14svh,148px);margin-top:0}
+@media(min-width:900px){
+ .br-hd .br-hd-t .br-h1{font-size:clamp(40px,min(5.4vw,8.2svh),86px)}
+ .br-hd .br-hd-t .br-lead{max-width:50ch}
+ .pd-hero.port .pd-cap:has(.inq-hero){width:calc(100% - var(--pw));max-width:none;bottom:clamp(44px,9svh,110px)}
+ .pd-hero.port .pd-cap:has(.inq-hero) .pd-h{font-size:min(5.35vw,10svh)!important;line-height:1.04;text-wrap:balance}
+ .pd-hero.port .pd-cap:has(.inq-hero) .inq-hero{margin-top:28px}
+}
+#contact .ct-h{max-width:100%}
+@media(min-width:840px){.contact h2.ct-h{font-size:clamp(62px,8vw,132px);line-height:1.02}}
+@media(max-width:700px){
+ .inq-hero{margin-top:14px}.inq-hero .inq-link{font-size:14px}
+ .page-contact .contact .wrap>.inq-ask+.btn{min-height:48px}
+ .page-contact .contact .wrap>.inq-ask+.btn,.page-contact .contact .wrap>.inq-ask,.page-contact .contact .wrap>.inq-ask .inq-link{width:100%;margin-right:0;justify-content:center}
+ .inq-hero .inq-link{max-width:calc(100vw - 106px)}
+ .inq-pricing dl>div{grid-template-columns:1fr}
+ .f .btn{max-width:100%;font-size:13px;padding:12px 18px;white-space:normal;line-height:1.4}
+ .f .ty-fields{grid-template-columns:minmax(0,1fr)}
+ .contact h2.ct-h{margin-bottom:22px}
+ .contact .ct-links .ct-v{font-size:clamp(21px,6.1vw,28px)}
+ .contact .ct-links .ct-mail{font-size:clamp(18px,5.25vw,24px)}
+ .contact .ct-links li>a,.contact .ct-copy-row{padding:12px 0}
+ .inq-room .inq-hint,.ex-h .inq-hint{flex-basis:100%}
+}
+@media (max-width:899px){.pd-hero .pd-cap .pd-h{font-size:min(11.7vw,8.6svh);line-height:1.03}.pd-cap:has(.inq-hero) .pd-meta{margin-top:14px;padding-top:10px;gap:6px 16px}}

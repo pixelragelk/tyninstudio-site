@@ -30,41 +30,71 @@
     return "req-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,10);
   }
 
-  function copyText(text, btn, isEn){
-    var orig = btn.dataset.origLabel || btn.textContent;
-    btn.dataset.origLabel = orig;
-    var doneLabel = isEn ? "Copied" : "Скопировано";
-    function finish(){
-      btn.textContent = doneLabel;
-      setTimeout(function(){ btn.textContent = orig; }, 1800);
-    }
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text).then(finish, function(){ fallbackCopy(text); finish(); });
-    }else{
-      fallbackCopy(text);
-      finish();
-    }
+  function track(name, details){
+    try{
+      if(typeof window.gtag === "function") window.gtag("event",name,details);
+    }catch(e){}
+    try{
+      if(typeof window.ym === "function") window.ym(115875450,"reachGoal",name);
+    }catch(e){}
   }
 
-  function fallbackCopy(text){
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly","");
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    try{ document.execCommand("copy"); }catch(e){}
-    document.body.removeChild(ta);
+  function copyText(text, button, english){
+    function legacy(){
+      var field = document.createElement("textarea");
+      field.value = text;
+      field.readOnly = true;
+      field.style.cssText = "position:fixed;opacity:0;top:0;left:0";
+      var copied = false;
+      try{
+        document.body.appendChild(field);
+        field.select();
+        copied = document.execCommand("copy") === true;
+      }catch(e){}finally{
+        field.remove();
+        button.focus({preventScroll:true});
+      }
+      return copied;
+    }
+    function finish(ok){
+      var label = button.dataset.origLabel || button.textContent;
+      button.dataset.origLabel = label;
+      button.textContent = ok ? (english ? "Copied" : "Скопировано") : (english ? "Select and copy manually" : "Выделите и скопируйте вручную");
+      clearTimeout(button.tyReset);
+      button.tyReset = setTimeout(function(){button.textContent=label;},2600);
+      if(ok) track(button.hasAttribute("data-inquiry-copy") ? "brief_copied" : "email_copied", {page_path:location.pathname});
+    }
+    try{
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(function(){finish(true);},function(){finish(legacy());});
+      }else finish(legacy());
+    }catch(e){finish(legacy());}
   }
 
-  document.addEventListener("click", function(e){
-    var btn = e.target && e.target.closest ? e.target.closest("[data-copy-email]") : null;
-    if(!btn) return;
-    e.preventDefault();
-    var isEn = document.documentElement.lang === "en";
-    copyText(btn.getAttribute("data-copy-email") || "vladtyunin123@gmail.com", btn, isEn);
+  var english = document.documentElement.lang === "en";
+  document.addEventListener("click",function(e){
+    var link = e.target && e.target.closest && e.target.closest("a,button");
+    if(!link) return;
+    if(link.matches("[data-copy-email]")){
+      e.preventDefault();
+      copyText(link.getAttribute("data-copy-email"),link,english);
+    }
+    if(link.matches('a[href="#brief"],a[href="#contact"],a[href^="mailto:"],a[href^="https://t.me/"],[data-copy-email]')){
+      var method=link.hasAttribute("data-copy-email") ? "copy" : link.protocol==="mailto:" ? "email" :
+        link.hostname==="t.me" ? (link.pathname==="/tynin_studio" ? "channel" : "telegram") :
+        link.hash==="#brief" ? "form" : "contacts";
+      track(method==="channel" ? "channel_visit" : "contact_click",{method:method,page_path:location.pathname,placement:link.dataset.inquiry || "navigation"});
+      if(method==="form"){
+        var option={"price-interior":2,"price-design":1}[link.dataset.inquiry];
+        var select=document.querySelector("form[data-lead-form] select[data-brief]");
+        if(select && !select.dataset.edited && (option || link.dataset.inquiry==="price-planning")){
+          select.selectedIndex = option || 0;
+        }
+      }
+    }
   });
+
+
 
   var firedIds = new Set();
 
@@ -109,145 +139,155 @@
   }
 
   document.querySelectorAll("form[data-lead-form]").forEach(function(form){
-    var isEn = document.documentElement.lang === "en";
-    var statusEl = form.querySelector("[data-lead-status]");
-    var fallbackEl = form.querySelector("[data-lead-fallback]");
-    var submitBtn = form.querySelector('button[type="submit"]');
-    var requestId = makeId();
-    var lastSignature = "";
-    var inFlight = false;
-
-    function setStatus(kind, msg, showFallback){
-      if(statusEl){
-        statusEl.textContent = msg;
-        statusEl.className = "f-status" + (kind ? " is-" + kind : "");
-      }
-      if(fallbackEl){
-        fallbackEl.hidden = !showFallback;
+    var status = form.querySelector("[data-lead-status]");
+    var fallback = form.querySelector("[data-lead-fallback]");
+    var button = form.querySelector('button[type="submit"]');
+    var select = form.querySelector("select[data-brief]");
+    var requestId = makeId(), previous = "", sending = false, started = false;
+    var contact = form.elements.namedItem("contact");
+    var task = form.elements.namedItem("task");
+    var link = form.elements.namedItem("file_url");
+    if(!status || !button || !contact || !task || !link) return;
+    status.id = "brief-response";
+    status.tabIndex = -1;
+    var originalLabel=button.textContent;
+    var say=function(ru,en){return english?en:ru;};
+    var waiting=say("Отправляем…","Sending…");
+    var noConfirmation=say("Не получили подтверждения. Повторите отправку или скопируйте заявку и пришлите её на почту.","We couldn’t confirm delivery. Try again or copy your request and email it to us.");
+    function message(type,content,alternatives){
+      status.className="f-status"+(type?" is-"+type:"");
+      status.textContent=content;
+      if(fallback) fallback.hidden=!alternatives;
+      if(type && content){
+        var box=status.getBoundingClientRect();
+        if(box.bottom>innerHeight-12 || box.top<76)status.scrollIntoView({block:"center",behavior:"auto"});
       }
     }
-
-    form.addEventListener("submit", function(e){
-      e.preventDefault();
-      if(inFlight) return;
-
-      var fd = new FormData(form);
-      var contact = String(fd.get("contact") || "").trim();
-      var task = String(fd.get("task") || "").trim();
-      var fileUrl = String(fd.get("file_url") || "").trim();
-      var honeypot = String(fd.get("website") || "").trim();
-
-      if(!contact){
-        setStatus("err", isEn ? "Please tell us how to reach you." : "Укажите, куда вам ответить.", false);
-        var cEl = form.querySelector('[name="contact"]');
-        if(cEl) cEl.focus();
-        return;
-      }
-      if(!task){
-        setStatus("err", isEn ? "Please describe what you need to show and by when." : "Опишите, что нужно показать и к какой дате.", false);
-        var tEl = form.querySelector('[name="task"]');
-        if(tEl) tEl.focus();
-        return;
-      }
-      if(fileUrl && !/^https?:\/\/\S+/i.test(fileUrl)){
-        setStatus("err", isEn ? "The link should start with https://" : "Ссылка должна начинаться с https://", false);
-        var uEl = form.querySelector('[name="file_url"]');
-        if(uEl) uEl.focus();
-        return;
-      }
-
-      var sig = contact + "|" + task + "|" + fileUrl;
-      if(lastSignature && sig !== lastSignature){
-        requestId = makeId();
-      }
-      lastSignature = sig;
-
-      var endpoint = (window.TYNIN_LEAD_ENDPOINT || form.getAttribute("data-endpoint") || "").trim();
-      if(!endpoint){
-        setStatus(
-          "err",
-          isEn
-            ? "We couldn’t submit your request. Please retry or copy our email address."
-            : "Заявка не отправлена. Попробуйте ещё раз или скопируйте адрес почты.",
-          true
-        );
-        return;
-      }
-
-      inFlight = true;
-      if(submitBtn) submitBtn.disabled = true;
-      setStatus("", isEn ? "Sending…" : "Отправляем…", false);
-
-      var payload = {
-        contact: contact,
-        task: task,
-        file_url: fileUrl,
-        website: honeypot,
-        lang: isEn ? "en" : "ru",
-        page_url: location.origin + location.pathname,
-        source: activeUtm,
-        request_id: requestId
+    function clearError(){
+      form.querySelectorAll('[aria-invalid="true"]').forEach(function(el){
+        el.removeAttribute("aria-invalid");
+        el.removeAttribute("aria-describedby");
+        el.setCustomValidity("");
+      });
+    }
+    function invalid(field,why){
+      field.setAttribute("aria-invalid","true");
+      field.setAttribute("aria-describedby",status.id);
+      field.setCustomValidity(why);
+      status.textContent=why;
+      status.className="f-status is-err";
+      if(fallback)fallback.hidden=true;
+      field.focus();
+      if(typeof field.reportValidity==="function")field.reportValidity();
+    }
+    function details(){
+      var data=new FormData(form);
+      return {
+        contact: String(data.get("contact")||"").trim(),
+        task: String(data.get("task")||"").trim(),
+        file_url: String(data.get("file_url")||"").trim(),
+        website: String(data.get("website")||"").trim(),
+        lang: english ? "en" : "ru",
+        page_url: location.origin+location.pathname,
+        source: activeUtm
       };
-
-      fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify(payload)
-      })
-      .then(function(res){
-        return res.json().catch(function(){ return {}; }).then(function(data){
-          return { ok: res.ok, status: res.status, data: data };
+    }
+    if(fallback){
+      var copy=document.createElement("button");
+      copy.className="copy-btn";
+      copy.type="button";
+      copy.setAttribute("data-inquiry-copy","");
+      copy.textContent=say("Скопировать заявку","Copy my request");
+      copy.addEventListener("click",function(){
+        var values=details();
+        var body=[values.task,values.file_url,values.contact,values.page_url].filter(Boolean).join("\n\n");
+        copyText(body,copy,english);
+      });
+      fallback.prepend(copy);
+    }
+    form.addEventListener("input",function(e){
+      if(!started){
+        started=true;
+        track("brief_started",{page_path:location.pathname});
+      }
+      if(e.target===select) select.dataset.edited="1";
+      if(e.target.matches('[aria-invalid="true"]'))clearError();
+      if(!sending && status.textContent) message("","",false);
+    });
+    function setBusy(busy){
+      sending=busy;
+      button.disabled=busy;
+      button.textContent=busy?waiting:originalLabel;
+      form.setAttribute("aria-busy",String(busy));
+      form.querySelectorAll("textarea,input:not([name=website])").forEach(function(field){field.readOnly=busy;});
+      if(select)select.disabled=busy;
+    }
+    form.addEventListener("submit",async function(event){
+      event.preventDefault();
+      if(sending)return;
+      clearError();
+      var payload=details();
+      if(!payload.contact) return invalid(contact,say("Укажите почту, Telegram или телефон.","Enter an email, Telegram username or phone number."));
+      if(payload.contact.length>200)return invalid(contact,say("Оставьте один контакт до 200 символов.","Please use one contact under 200 characters."));
+      if(/^[^\s@]+@/.test(payload.contact) && !/\s/.test(payload.contact) && !/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(payload.contact)){
+        return invalid(contact,say("Проверьте адрес почты, например name@example.com.","Check the email address, e.g. name@example.com."));
+      }
+      if(!payload.task)return invalid(task,say("Опишите задачу в двух словах.","Briefly describe your project."));
+      if(payload.task.length>3000)return invalid(task,say("Сократите описание вместе с данными о проекте до 3 000 символов. Подробности можно дать по ссылке.","Keep the brief and project details within 3,000 characters, or share a link to the full brief."));
+      if(payload.file_url){
+        var valid=false;
+        try{
+          var url=new URL(payload.file_url);
+          valid=/^https?:\/\/\S+$/i.test(payload.file_url)&&!!url.hostname&&!url.username&&!url.password;
+        }catch(e){}
+        if(!valid)return invalid(link,say("Вставьте полную ссылку, начиная с https://, или оставьте поле пустым.","Add a full link starting with https:// or leave this field blank."));
+        if(payload.file_url.length>1000)return invalid(link,say("Ссылка слишком длинная. Вставьте ссылку до 1 000 символов.","Please use a link of up to 1,000 characters."));
+      }
+      var signature=JSON.stringify([payload.contact,payload.task,payload.file_url]);
+      if(previous && previous!==signature) requestId=makeId();
+      previous=signature;
+      payload.request_id=requestId;
+      var endpoint=(window.TYNIN_LEAD_ENDPOINT || form.getAttribute("data-endpoint")||"").trim();
+      if(!endpoint){ message("err",noConfirmation,true);return; }
+      setBusy(true);
+      message("",waiting,false);
+      var timer,controller;
+      try{
+        controller=new AbortController();
+        timer=setTimeout(function(){controller.abort();},15000);
+        var res=await fetch(endpoint,{
+          method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},
+          body:JSON.stringify(payload),signal:controller.signal
         });
-      })
-      .then(function(r){
-        if(r.ok && r.data && r.data.ok && r.data.id){
-          var leadId = String(r.data.id);
-          setStatus(
-            "ok",
-            isEn
-              ? "Request " + leadId + " received. Keep this reference for your records."
-              : "Заявка " + leadId + " получена. Сохраните номер для переписки.",
-            false
-          );
-          if(!firedIds.has(requestId) && typeof window.gtag === "function"){
+        var data=await res.json().catch(function(){return null;});
+        if(res.ok && data && data.ok===true && typeof data.id==="string" && data.id.trim()){
+          var leadId=data.id.trim();
+          message("ok",say("Заявка "+leadId+" получена. Ответим по указанному контакту.","Request "+leadId+" received. We’ll reply using the contact details you provided."),false);
+          sendEmailCopy(leadId,payload);
+          if(!firedIds.has(requestId)){
             firedIds.add(requestId);
-            window.gtag("event", "generate_lead", {
-              lead_id: leadId,
-              page_language: isEn ? "en" : "ru"
-            });
-          }
-          if(!r.data.duplicate){
-            sendEmailCopy(leadId, payload);
+            track("generate_lead",{lead_id:leadId,page_language:payload.lang});
           }
           form.reset();
-          requestId = makeId();
-          lastSignature = "";
+          if(select)delete select.dataset.edited;
+          requestId=makeId();
+          previous="";
+          started=false;
           return;
         }
-        if(r.status === 409){
-          requestId = makeId();
-        }
-        setStatus(
-          "err",
-          (r.data && r.data.error) || (isEn
-            ? "We couldn’t submit your request. Please retry or copy our email address."
-            : "Заявка не отправлена. Попробуйте ещё раз или скопируйте адрес почты."),
-          true
-        );
-      })
-      .catch(function(){
-        setStatus(
-          "err",
-          isEn
-            ? "We couldn’t submit your request. Please retry or copy our email address."
-            : "Заявка не отправлена. Попробуйте ещё раз или скопируйте адрес почты.",
-          true
-        );
-      })
-      .finally(function(){
-        inFlight = false;
-        if(submitBtn) submitBtn.disabled = false;
-      });
+        if(res.status===409)requestId=makeId();
+        var feedback=res.status===429?say("Слишком много попыток. Скопируйте заявку и отправьте её по почте или в Telegram.","Too many attempts. Copy your request and email us or send it via Telegram."):noConfirmation;
+        if(res.status===422 && data && typeof data.error==="string")feedback=data.error;
+        message("err",feedback,true);
+        track("brief_error",{reason:"http_"+res.status,page_path:location.pathname});
+      }catch(e){
+        message("err",noConfirmation,true);
+        track("brief_error",{reason:e.name==="AbortError"?"timeout":"connection",page_path:location.pathname});
+      }finally{
+        clearTimeout(timer);
+        setBusy(false);
+      }
     });
+    button.disabled=false;
   });
 })();
