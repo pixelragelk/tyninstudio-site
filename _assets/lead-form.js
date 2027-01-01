@@ -188,7 +188,6 @@
       status.className="f-status is-err";
       if(fallback)fallback.hidden=true;
       field.focus();
-      if(typeof field.reportValidity==="function")field.reportValidity();
     }
     function details(){
       var data=new FormData(form);

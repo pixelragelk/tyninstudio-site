@@ -25,3 +25,7 @@
 @media(min-width:900px){.hx .hero-h.hero-long.ty-title{font-size:min(6.6vw,10svh)}.hx .hero-intro.ty-intro{grid-column:1/9}}
 @media(max-width:720px){.ty-grid,.ty-team{grid-template-columns:1fr;gap:26px}.ty-grid img{aspect-ratio:5/4}.ty-actions .hero-cta{min-height:44px;font-size:13px;padding:0 14px}.hx .ty-intro p{font-size:14px;margin-bottom:12px}.hx .hero-head:has(.ty-intro){gap:12px}}
 @media(max-height:540px){.hx .hero-head:has(.ty-intro){padding-top:62px;padding-bottom:12px;gap:8px}.hx .hero-h.hero-long.ty-title{font-size:min(7vw,7.4svh)}.hx .ty-intro p{font-size:13px;margin:0 0 6px}.hx .hero-scroll,.hx .hero-kicker{display:none}.ty-actions .hero-cta{min-height:38px}}
+
+/* 2027-01-01: Louisiana heading (.h2 line-height .95) spilled below its box and .fp-lead (margin-top -12px) overlapped it when the title wraps */
+#louisiana > .h2{line-height:1.02;padding-bottom:.22em}
+#louisiana > .fp-lead{margin-top:6px}
